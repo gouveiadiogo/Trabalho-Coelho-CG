@@ -1,8 +1,5 @@
-import {
-  createIdentityMat4,
-  createNormalMat4,
-  multiplyMat4,
-} from "./lib/utils.js";
+import { createIdentityMat4 } from "./lib/utils.js";
+import { phongUniformSize, updatePhongUniform } from "./phong.js";
 
 /**
   Cria a geometria do chão como uma malha de triângulos no plano Y = 0.
@@ -68,7 +65,8 @@ export class FloorMesh {
       vertexCount: geometry.positions.length / 4,
     });
 
-    this.uniform = gpu.createUniform(program, new Float32Array(84));
+    this.material = { ambient: 1.0, diffuse: 1.0, specular: 0.03, shininess: 16 };
+    this.uniform = gpu.createUniform(program, new Float32Array(phongUniformSize));
     this.textureBindGroup = gpu.createBindGroup(
       program,
       [
@@ -81,23 +79,15 @@ export class FloorMesh {
     this.modelMatrix = createIdentityMat4();
   }
 
-  updateUniform(model, view, projection, light) {
-    const modelView = multiplyMat4(view, model);
-    const normalMatrix = createNormalMat4(modelView);
-
-    this.uniform.data.set(model, 0);
-    this.uniform.data.set(view, 16);
-    this.uniform.data.set(projection, 32);
-    this.uniform.data.set(normalMatrix, 48);
-    this.uniform.data.set(light.position, 64);
-    this.uniform.data.set(light.ambient, 68);
-    this.uniform.data.set(light.diffuse, 72);
-    this.uniform.data.set(light.specular, 76);
-    this.uniform.data.set(light.params, 80);
-  }
-
-  draw(gpu, view, projection, light) {
-    this.updateUniform(this.modelMatrix, view, projection, light);
+  draw(gpu, view, projection, lighting) {
+    updatePhongUniform(
+      this.uniform.data,
+      this.modelMatrix,
+      view,
+      projection,
+      lighting,
+      this.material,
+    );
     gpu.writeBuffer(this.uniform.buffer, this.uniform.data);
     gpu.draw(this.program, this.shape, [
       this.uniform.bindGroup,

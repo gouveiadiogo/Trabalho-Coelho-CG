@@ -1,24 +1,13 @@
-export default /* wgsl */ `
-struct Uniforms {
-  model : mat4x4f,
-  view : mat4x4f,
-  projection : mat4x4f,
-  normalMatrix : mat4x4f,
-  lightPosition : vec4f,
-  ambient : vec4f,
-  diffuse : vec4f,
-  specular : vec4f,
-  lightParams : vec4f,
-};
+import { phongUniforms } from "./phong.js";
 
+export default /* wgsl */ `
+${phongUniforms}
 struct VertexOutput {
   @builtin(position) position : vec4f,
   @location(0) color : vec4f,
   @location(1) viewPosition : vec3f,
   @location(2) viewNormal : vec3f,
 };
-
-@group(0) @binding(0) var<uniform> uniforms : Uniforms;
 
 @vertex
 fn main(

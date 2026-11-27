@@ -7,10 +7,10 @@ import { HalfEdgeDS } from "./lib/half-edge.js";
 import { loadMesh } from "./loadMesh.js";
 import { generateTableMesh } from "./marchingCubes.js";
 import { FloorMesh } from "./floor.js";
+import { phongUniformSize, updatePhongUniform } from "./phong.js";
 import {
   createIdentityMat4,
   createLookAtMat4,
-  createNormalMat4,
   createPerspectiveMat4,
   createScaleMat4,
   createTranslationMat4,
@@ -40,32 +40,18 @@ class Mesh {
       indexFormat: "uint32",
       vertexCount: this.heds.vertices.length,
     });
-    this.uniform = gpu.createUniform(program, new Float32Array(84));
+    this.material = { ambient: 1.0, diffuse: 1.0, specular: 0.12, shininess: 32 };
+    this.uniform = gpu.createUniform(program, new Float32Array(phongUniformSize));
   }
 
   createModelMatrix() {
     return multiplyMat4(this.translate, this.scale);
   }
 
-  updateUniform(model, view, projection, light) {
-    const modelView = multiplyMat4(view, model);
-    const normalMatrix = createNormalMat4(modelView);
-
-    this.uniform.data.set(model, 0);
-    this.uniform.data.set(view, 16);
-    this.uniform.data.set(projection, 32);
-    this.uniform.data.set(normalMatrix, 48);
-    this.uniform.data.set(light.position, 64);
-    this.uniform.data.set(light.ambient, 68);
-    this.uniform.data.set(light.diffuse, 72);
-    this.uniform.data.set(light.specular, 76);
-    this.uniform.data.set(light.params, 80);
-  }
-
-  draw(gpu, view, projection, light) {
+  draw(gpu, view, projection, lighting) {
     const model = this.createModelMatrix();
 
-    this.updateUniform(model, view, projection, light);
+    updatePhongUniform(this.uniform.data, model, view, projection, lighting, this.material);
     gpu.writeBuffer(this.uniform.buffer, this.uniform.data);
     gpu.draw(this.program, this.shape, [this.uniform.bindGroup]);
   }
@@ -93,12 +79,12 @@ class Mesh {
 
 class Scene {
   constructor(gpu, bunnyData, tableData, floorTexture) {
-    this.light = {
-      position: [-2, 3, 4, 1],
-      ambient: [1, 1, 1, 0.25],
-      diffuse: [1, 1, 1, 0.75],
-      specular: [1, 1, 1, 0.2],
-      params: [48, 0, 0, 0],
+    this.lighting = {
+      ambient: [0.25, 0.25, 0.25, 0],
+      lights: [
+        { position: [-2, 4, 4, 1], intensity: [0.58, 0.58, 0.58, 0] },
+        { position: [3, 3.5, -2, 1], intensity: [0.30, 0.30, 0.30, 0] },
+      ],
     };
 
     // Programa para objetos com cores sólidas (Bunny e Mesa)
@@ -202,11 +188,11 @@ class Scene {
     const projection = this.createProjectionMatrix();
 
     // Renderiza o chão
-    this.floor.draw(gpu, view, projection, this.light);
+    this.floor.draw(gpu, view, projection, this.lighting);
 
     // Renderiza a mesa e o bunny
     for (const mesh of this.meshes) {
-      mesh.draw(gpu, view, projection, this.light);
+      mesh.draw(gpu, view, projection, this.lighting);
     }
   }
 }
