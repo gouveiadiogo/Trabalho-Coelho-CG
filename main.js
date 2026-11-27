@@ -79,6 +79,11 @@ class Mesh {
 
 class Scene {
   constructor(gpu, bunnyData, tableData, floorTexture) {
+    this.cameraTarget = [0, 1.6, 0];
+    const initialOffset = [0, 1, 4.5];
+    this.cameraDistance = Math.hypot(...initialOffset);
+    this.cameraDirection = initialOffset.map((value) => value / this.cameraDistance);
+
     this.lighting = {
       ambient: [0.25, 0.25, 0.25, 0],
       lights: [
@@ -170,22 +175,26 @@ class Scene {
     this.meshes = [tableMesh, bunnyMesh];
   }
 
-  createViewMatrix() {
-    const eye = [0, 2.6, 4.5];
-    const at = [0, 1.6, 0];
-    const up = [0, 1, 0];
-
-    return createLookAtMat4(eye, at, up, true);
+  zoom(delta) {
+    const distance = this.cameraDistance * Math.exp(delta * 0.001);
+    this.cameraDistance = Math.min(12, Math.max(3.5, distance));
   }
 
-  createProjectionMatrix() {
-    const aspect = 1024 / 768;
+  createViewMatrix() {
+    const eye = this.cameraTarget.map(
+      (value, axis) => value + this.cameraDirection[axis] * this.cameraDistance,
+    );
+    return createLookAtMat4(eye, this.cameraTarget, [0, 1, 0], true);
+  }
+
+  createProjectionMatrix(canvas) {
+    const aspect = canvas.width / canvas.height;
     return createPerspectiveMat4(Math.PI / 4, aspect, 0.1, 25);
   }
 
   draw(gpu) {
     const view = this.createViewMatrix();
-    const projection = this.createProjectionMatrix();
+    const projection = this.createProjectionMatrix(gpu.canvas);
 
     // Renderiza o chão
     this.floor.draw(gpu, view, projection, this.lighting);
@@ -215,6 +224,21 @@ class Main {
     const tableData = generateTableMesh(128, 80, 128);
 
     this.scene = new Scene(this.gpu, bunnyData, tableData, floorTexture);
+
+    this.gpu.canvas.addEventListener("wheel", (event) => {
+      event.preventDefault();
+
+      // O navegador pode informar o deslocamento em pixels, linhas ou páginas.
+      const mode = event.deltaMode;
+      let delta = event.deltaY;
+      if (mode === WheelEvent.DOM_DELTA_LINE) {
+        delta *= 16;
+      } else if (mode === WheelEvent.DOM_DELTA_PAGE) {
+        delta *= this.gpu.canvas.clientHeight;
+      }
+
+      this.scene.zoom(delta);
+    }, { passive: false });
   }
 
   draw() {
