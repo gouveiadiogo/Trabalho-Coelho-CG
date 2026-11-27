@@ -1,4 +1,5 @@
-import { edgeTable, triTable } from "./mc_tables.js";
+// Tabelas do Marching Cubes geradas ao carregar build_mc_tables.js
+import { edgeTable, triTable } from "./build_mc_tables.js";
 
 
 export const edgeConnections = [

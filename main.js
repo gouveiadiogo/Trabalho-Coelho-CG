@@ -210,8 +210,8 @@ class Main {
       ),
     ]);
 
-    // Resolução escolhida para o Marching Cubes: 80 x 50 x 80
-    // Células cúbicas perfeitas: dx = 3.2/80 = 0.04, dy = 2.0/50 = 0.04, dz = 3.2/80 = 0.04
+    // Resolução escolhida para o Marching Cubes: 128 x 80 x 128
+    // Células cúbicas perfeitas: dx = 3.2/128 = 0.025, dy = 2.0/80 = 0.025, dz = 3.2/128 = 0.025
     const tableData = generateTableMesh(128, 80, 128);
 
     this.scene = new Scene(this.gpu, bunnyData, tableData, floorTexture);
